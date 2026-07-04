@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { deleteApplication } from "@/app/(protected)/applications/actions";
+import { deleteAllAttachmentsForApplication } from "@/app/(protected)/applications/[id]/attachments-actions";
 
 interface DeleteApplicationButtonProps {
   id: string;
@@ -30,6 +31,16 @@ export function DeleteApplicationButton({
 
     setError(null);
     startTransition(async () => {
+      // Storage files aren't covered by the database's cascade delete (they
+      // live in a separate service), so they're removed explicitly first.
+      // If this fails, we still proceed with deleting the application
+      // itself — a leftover orphaned file is a much smaller problem than
+      // being unable to delete a record at all.
+      const attachmentsResult = await deleteAllAttachmentsForApplication(id);
+      if (!attachmentsResult.success) {
+        console.error("Attachment cleanup before delete failed:", attachmentsResult.message);
+      }
+
       const result = await deleteApplication(id);
       if (!result.success) {
         setError(result.message);

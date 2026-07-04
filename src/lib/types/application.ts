@@ -39,6 +39,10 @@ export interface Application {
   recruiter_name: string | null;
   recruiter_phone: string | null;
   recruiter_email: string | null;
+  /** Added in the Module 2 migration for the Recruiter workspace tab. */
+  recruiter_company: string | null;
+  /** Added in the Module 2 migration for the Recruiter workspace tab. */
+  recruiter_notes: string | null;
   payroll_type: PayrollType;
   client_name: string | null;
   resume_used: string | null;

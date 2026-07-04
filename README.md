@@ -1,12 +1,15 @@
-# InterviewPilot — Module 1: Application Management
+# InterviewPilot — Modules 1 & 2
 
-A production-quality personal tool for tracking job applications. Module 1
-covers authentication and full CRUD on applications: create, view, edit,
-delete, and a dashboard with live counts.
+**Module 1** covers authentication and full CRUD on applications: create,
+view, edit, delete, and a dashboard with live counts.
 
-Deliberately plain UI — plain cards, a simple table, basic buttons, no
-animations or dashboards-for-the-sake-of-dashboards. The goal is that every
-feature works correctly, every time.
+**Module 2** turns each application into an **Interview Workspace** — a
+single tabbed page (Overview / Timeline / Notes / Attachments / Recruiter)
+covering the full interview lifecycle for that application.
+
+Deliberately plain UI throughout — plain cards, a simple table, basic
+buttons, simple tabs, no animations. The goal is that every feature works
+correctly, every time.
 
 ## Tech stack
 
@@ -24,7 +27,13 @@ feature works correctly, every time.
    `supabase/schema.sql`. This creates the `applications` table, the
    enums, the `updated_at` trigger, and Row Level Security policies that
    scope every row to the user who created it.
-4. Since Module 1 only has a login screen (no public sign-up — this is a
+4. Then run `supabase/migrations/002_interview_workspace.sql` (also in the
+   SQL Editor). This adds the Module 2 tables (`timeline_events`,
+   `application_notes`, `application_attachments`), two new nullable
+   columns on `applications` (`recruiter_company`, `recruiter_notes`), and
+   creates the private `attachments` Storage bucket with its access
+   policies. It's safe to re-run.
+5. Since Module 1 only has a login screen (no public sign-up — this is a
    single-user personal tool), create your account manually:
    **Authentication → Users → Add user**. Set an email and password.
 
@@ -95,29 +104,56 @@ src/
     login/                        Login page (Supabase Auth, email + password)
     (protected)/                  Route group — everything below requires auth
       layout.tsx                  Navbar + server-side auth guard
-      dashboard/page.tsx          Stats + full applications table
+      dashboard/page.tsx          Stats + full applications table (Module 1, untouched)
       applications/
-        actions.ts                Server Actions: create / update / delete
+        actions.ts                Server Actions: create / update / delete (Module 1, untouched)
         new/page.tsx               Create Application
-        [id]/page.tsx              View Application
+        [id]/page.tsx              Interview Workspace (replaces the old simple view page)
         [id]/edit/page.tsx         Edit Application
+        [id]/timeline-actions.ts   Server Actions: timeline events
+        [id]/notes-actions.ts      Server Actions: notes
+        [id]/attachments-actions.ts Server Actions: attachment upload/delete/signed URL
+        [id]/recruiter-actions.ts  Server Action: recruiter tab save
   components/
-    ui/                           Generic building blocks (Button, Card, Input, Select, Badge, Spinner)
+    ui/                           Generic building blocks (Button, Card, Input, Select, Textarea, Badge, Spinner)
     applications/                 Feature components (form, table, stats, delete button)
+    workspace/                    Module 2: InterviewWorkspace tabs + one section component per tab
     layout/                       Navbar
   lib/
-    supabase/                     Browser client, server client, middleware session refresh
-    data/                         Server-side data fetching (getApplications, getApplicationById)
-    validations/                  Single source of truth for form validation
-    types/                        Application types, kept in sync with the DB schema
+    supabase/                     Browser client, server client, middleware session refresh, requireUser auth helper
+    workspace/                    ownership.ts — verifies a child record's application_id belongs to the caller
+    data/                         Server-side data fetching (applications, timeline, notes, attachments)
+    validations/                  Single source of truth for form validation (one file per entity)
+    types/                        Types kept in sync with the DB schema (one file per entity)
     utils/                        Formatting helpers (currency, dates, classnames)
 middleware.ts                     Route protection (redirects unauthenticated users to /login)
-supabase/schema.sql               Full DB schema — run once in the Supabase SQL Editor
+supabase/schema.sql               Module 1 schema — run first
+supabase/migrations/002_interview_workspace.sql   Module 2 schema — run second
 ```
 
-## What's intentionally NOT in Module 1
+## How Module 2 data integrity is enforced
 
-Per the project rules, only Module 1 (Application Management) is built:
-no analytics, no charts, no AI features, no resume file uploads, no
-public sign-up flow. These are out of scope until a future module is
-explicitly requested.
+- **Cross-user pollution is blocked at two layers**: every Server Action
+  that creates a timeline event, note, or attachment first calls
+  `verifyApplicationOwnership` (app layer), and the database's own RLS
+  `insert` policies independently re-check the same invariant (`exists
+  (select 1 from applications where id = application_id and user_id =
+  auth.uid())`) — so even a request that bypassed the app entirely
+  couldn't attach a record to someone else's application.
+- **Storage cleanup on delete**: deleting an application first calls
+  `deleteAllAttachmentsForApplication` to remove the actual files from
+  Supabase Storage, then deletes the application row. The database rows
+  for timeline events, notes, and attachments cascade automatically via
+  `ON DELETE CASCADE`, but Storage is a separate service not covered by
+  that cascade — this explicit step is what prevents orphaned files.
+- **Signed URLs are generated on demand**, not stored or pre-rendered into
+  the page — each Preview/Download click gets a fresh 5-minute URL, so a
+  page left open doesn't hold a long-lived link to a private file.
+
+## What's intentionally NOT built (Modules 1 & 2)
+
+Per the project rules: no analytics, no charts, no AI features, no
+public sign-up flow, no calendar, no notifications, no email/WhatsApp
+integration, and no Recruiter CRM (recruiter info is scoped to one
+application, not a shared contacts list). These are out of scope until a
+future module explicitly asks for them.

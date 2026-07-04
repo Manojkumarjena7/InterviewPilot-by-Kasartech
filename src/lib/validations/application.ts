@@ -7,9 +7,9 @@ import {
 
 export type ApplicationFieldErrors = Partial<Record<keyof ApplicationInput, string>>;
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Accepts optional +, digits, spaces, dashes, parens — at least 7 digits total.
-const PHONE_RE = /^[+()\-\s\d]{7,20}$/;
+export const PHONE_RE = /^[+()\-\s\d]{7,20}$/;
 
 /**
  * Validates raw form input. Returns an empty object when the input is valid.
