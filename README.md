@@ -27,12 +27,11 @@ correctly, every time.
    `supabase/schema.sql`. This creates the `applications` table, the
    enums, the `updated_at` trigger, and Row Level Security policies that
    scope every row to the user who created it.
-4. Then run `supabase/migrations/002_interview_workspace.sql` (also in the
-   SQL Editor). This adds the Module 2 tables (`timeline_events`,
-   `application_notes`, `application_attachments`), two new nullable
-   columns on `applications` (`recruiter_company`, `recruiter_notes`), and
-   creates the private `attachments` Storage bucket with its access
-   policies. It's safe to re-run.
+4. Then run migrations 002-005 in the SQL Editor (in that order):
+   - **002**: Module 2 tables (timeline, notes, attachments) + Recruiter columns
+   - **003**: Module 3 tables (progress history, rounds, HR disclosures)
+   - **004**: Module 4 tables (follow-ups; scheduling reuses interview_rounds)
+   - **005**: Module 5 tables (resumes, job descriptions, documents, email history)
 5. Since Module 1 only has a login screen (no public sign-up — this is a
    single-user personal tool), create your account manually:
    **Authentication → Users → Add user**. Set an email and password.
