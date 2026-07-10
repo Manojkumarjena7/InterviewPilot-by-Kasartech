@@ -4,11 +4,11 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Spinner } from "@/components/ui/Spinner";
-import { Field, Select } from "@/components/ui/FormField";
-import { PROGRESS_STAGES, type ProgressEntry, type ProgressStage } from "@/lib/types/progress";
+import { Badge } from "@/components/ui/Badge";
+import type { ProgressEntry } from "@/lib/types/progress";
 import { addProgressEntry } from "@/app/(protected)/applications/[id]/progress-actions";
 import { formatDateTime } from "@/lib/utils/format";
+import { CheckCircle, Clock, TrendingUp } from "lucide-react";
 
 interface ProgressSectionProps {
   applicationId: string;
@@ -17,16 +17,26 @@ interface ProgressSectionProps {
 
 export function ProgressSection({ applicationId, history }: ProgressSectionProps) {
   const router = useRouter();
-  const currentStage = history[0]?.stage ?? null;
-  const [selectedStage, setSelectedStage] = useState<ProgressStage>(currentStage ?? "Applied");
-  const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  const stages = [
+    { label: "Applied", icon: Clock },
+    { label: "Recruiter Screen", icon: TrendingUp },
+    { label: "Interviewing", icon: TrendingUp },
+    { label: "Offer", icon: CheckCircle },
+  ];
+
+  const currentStage = history[0]?.stage ?? null;
+
+  function handleAddStage(stage: string) {
+    if (stage === currentStage) {
+      setError("This stage is already recorded.");
+      return;
+    }
     setError(null);
     startTransition(async () => {
-      const result = await addProgressEntry(applicationId, selectedStage);
+      const result = await addProgressEntry(applicationId, stage as any);
       if (!result.success) {
         setError(result.message);
         return;
@@ -36,62 +46,84 @@ export function ProgressSection({ applicationId, history }: ProgressSectionProps
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="space-y-6">
+      {/* Current Stage */}
+      {currentStage && (
+        <Card className="border-primary-200 bg-primary-50">
+          <div className="p-6">
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary-600">
+              Current Stage
+            </p>
+            <p className="mt-2 text-2xl font-bold text-primary-900">{currentStage}</p>
+            <p className="mt-1 text-xs text-primary-700">
+              Since {formatDateTime(history[0]!.created_at)}
+            </p>
+          </div>
+        </Card>
+      )}
+
+      {/* Stage Buttons */}
       <Card>
-        <p className="text-sm font-medium text-gray-500">Current stage</p>
-        <p className="mt-1 text-lg font-semibold text-gray-900">{currentStage ?? "Not tracked yet"}</p>
-        {history[0] && (
-          <p className="mt-1 text-xs text-gray-500">since {formatDateTime(history[0].created_at)}</p>
-        )}
+        <div className="border-b border-neutral-200 px-6 py-4">
+          <h3 className="text-base font-semibold text-neutral-900">Update Stage</h3>
+        </div>
+        <div className="p-6">
+          <div className="space-y-3">
+            {error && (
+              <div className="rounded-lg border border-danger-200 bg-danger-50 p-3">
+                <p className="text-sm font-medium text-danger-800">{error}</p>
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {stages.map((stage) => {
+                const Icon = stage.icon;
+                const isActive = stage.label === currentStage;
+                return (
+                  <Button
+                    key={stage.label}
+                    onClick={() => handleAddStage(stage.label)}
+                    disabled={isPending || isActive}
+                    variant={isActive ? "primary" : "outline"}
+                    className="justify-start gap-2"
+                  >
+                    <Icon className="h-4 w-4" />
+                    {stage.label}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </Card>
 
-      <form onSubmit={handleSubmit}>
-        <Card className="flex flex-col gap-4">
-          {error && (
-            <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-              {error}
-            </p>
-          )}
-          <Field label="Update stage" htmlFor="progress_stage">
-            <div className="flex flex-wrap items-center gap-3">
-              <Select
-                id="progress_stage"
-                value={selectedStage}
-                onChange={(e) => setSelectedStage(e.target.value as ProgressStage)}
-                className="max-w-xs"
-              >
-                {PROGRESS_STAGES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </Select>
-              <Button type="submit" disabled={isPending}>
-                {isPending && <Spinner className="mr-2" />}
-                {isPending ? "Saving…" : "Update progress"}
-              </Button>
+      {/* History Timeline */}
+      {history.length > 0 && (
+        <Card>
+          <div className="border-b border-neutral-200 px-6 py-4">
+            <h3 className="text-base font-semibold text-neutral-900">Progress History</h3>
+          </div>
+          <div className="p-6">
+            <div className="space-y-4">
+              {history.map((entry, index) => (
+                <div key={entry.id} className="flex gap-4">
+                  <div className="flex flex-col items-center">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100">
+                      <CheckCircle className="h-4 w-4 text-primary-600" />
+                    </div>
+                    {index < history.length - 1 && (
+                      <div className="mt-2 h-8 w-0.5 bg-neutral-200" />
+                    )}
+                  </div>
+                  <div className="pt-1">
+                    <p className="font-medium text-neutral-900">{entry.stage}</p>
+                    <p className="text-xs text-neutral-500">{formatDateTime(entry.created_at)}</p>
+                  </div>
+                </div>
+              ))}
             </div>
-          </Field>
+          </div>
         </Card>
-      </form>
-
-      <div>
-        <h2 className="mb-2 text-sm font-semibold text-gray-900">Progress history</h2>
-        {history.length === 0 ? (
-          <div className="rounded-md border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
-            No progress recorded yet. Set the current stage above to start tracking it.
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {history.map((entry) => (
-              <Card key={entry.id} className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-900">{entry.stage}</span>
-                <span className="text-xs text-gray-500">{formatDateTime(entry.created_at)}</span>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

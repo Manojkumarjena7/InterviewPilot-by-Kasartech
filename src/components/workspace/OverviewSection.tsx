@@ -1,53 +1,107 @@
-import Link from "next/link";
-import type { Application } from "@/lib/types/application";
-import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
-import { StatusBadge } from "@/components/ui/Badge";
-import { formatCurrency, formatDate } from "@/lib/utils/format";
+"use client";
 
-function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4">
-      <dt className="w-full text-sm font-medium text-gray-500 sm:w-48 sm:shrink-0">{label}</dt>
-      <dd className="text-sm text-gray-900">{value || "—"}</dd>
-    </div>
-  );
-}
+import { formatDate, formatCurrency } from "@/lib/utils/format";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import type { Application } from "@/lib/types/application";
+import { Mail, Phone, MapPin, Briefcase, FileText } from "lucide-react";
 
 export function OverviewSection({ application }: { application: Application }) {
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex justify-end gap-2">
-        <Link href={`/applications/${application.id}/edit`}>
-          <Button variant="secondary">Edit Application</Button>
-        </Link>
-        <Link href="/dashboard">
-          <Button variant="secondary">Back</Button>
-        </Link>
-      </div>
+  const sections = [
+    {
+      label: "Job Details",
+      icon: Briefcase,
+      fields: [
+        { label: "Company", value: application.company_name },
+        { label: "Job Role", value: application.job_role },
+        { label: "Source", value: application.source },
+        { label: "Payroll Type", value: application.payroll_type },
+      ],
+    },
+    {
+      label: "Contact Information",
+      icon: Mail,
+      fields: [
+        { label: "Recruiter Name", value: application.recruiter_name },
+        { label: "Recruiter Email", value: application.recruiter_email, type: "email" },
+        { label: "Recruiter Phone", value: application.recruiter_phone, type: "phone" },
+        { label: "Recruiter Company", value: application.recruiter_company },
+      ],
+    },
+    {
+      label: "Financial Details",
+      icon: FileText,
+      fields: [
+        { label: "Expected Salary", value: application.expected_salary, type: "currency" },
+        { label: "Offered Salary", value: application.offered_salary, type: "currency" },
+      ],
+    },
+  ];
 
-      <Card>
-        <dl className="divide-y divide-gray-100">
-          <DetailRow label="Company" value={application.company_name} />
-          <DetailRow label="Role" value={application.job_role} />
-          <DetailRow label="Status" value={<StatusBadge status={application.current_status} />} />
-          <DetailRow label="Recruiter" value={application.recruiter_name} />
-          <DetailRow
-            label="Salary"
-            value={
-              application.offered_salary !== null
-                ? `${formatCurrency(application.offered_salary)} offered (expected ${formatCurrency(
-                    application.expected_salary
-                  )})`
-                : formatCurrency(application.expected_salary)
-            }
-          />
-          <DetailRow label="Resume used" value={application.resume_used} />
-          <DetailRow label="Payroll" value={application.payroll_type} />
-          <DetailRow label="Client" value={application.client_name} />
-          <DetailRow label="Applied date" value={formatDate(application.date_applied)} />
-        </dl>
-      </Card>
+  return (
+    <div className="space-y-6">
+      {sections.map((section) => {
+        const Icon = section.icon;
+        const visibleFields = section.fields.filter(f => f.value);
+
+        if (visibleFields.length === 0) return null;
+
+        return (
+          <Card key={section.label}>
+            <div className="border-b border-neutral-200 px-6 py-4">
+              <div className="flex items-center gap-2">
+                <Icon className="h-5 w-5 text-primary-600" />
+                <h3 className="text-base font-semibold text-neutral-900">{section.label}</h3>
+              </div>
+            </div>
+            <div className="p-6">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                {visibleFields.map((field) => (
+                  <div key={field.label}>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      {field.label}
+                    </p>
+                    <p className="mt-2 text-sm text-neutral-900">
+                      {field.type === "currency"
+                        ? formatCurrency(field.value as number)
+                        : field.type === "email"
+                        ? (
+                            <a
+                              href={`mailto:${field.value}`}
+                              className="text-primary-600 hover:text-primary-700"
+                            >
+                              {field.value}
+                            </a>
+                          )
+                        : field.type === "phone"
+                        ? (
+                            <a
+                              href={`tel:${field.value}`}
+                              className="text-primary-600 hover:text-primary-700"
+                            >
+                              {field.value}
+                            </a>
+                          )
+                        : field.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Card>
+        );
+      })}
+
+      {application.recruiter_notes && (
+        <Card>
+          <div className="border-b border-neutral-200 px-6 py-4">
+            <h3 className="text-base font-semibold text-neutral-900">Notes</h3>
+          </div>
+          <div className="p-6">
+            <p className="whitespace-pre-wrap text-sm text-neutral-700">{application.recruiter_notes}</p>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

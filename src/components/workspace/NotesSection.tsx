@@ -1,16 +1,14 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Spinner } from "@/components/ui/Spinner";
-import { Field, Input, Textarea } from "@/components/ui/FormField";
-import { ConfirmDeleteButton } from "@/components/workspace/ConfirmDeleteButton";
-import { EMPTY_NOTE_INPUT, noteToInput, type Note, type NoteInput } from "@/lib/types/note";
-import { validateNoteInput, hasNoteErrors, type NoteFieldErrors } from "@/lib/validations/note";
+import { Field, Textarea } from "@/components/ui/FormField";
+import type { Note } from "@/lib/types/note";
 import { createNote, updateNote, deleteNote } from "@/app/(protected)/applications/[id]/notes-actions";
 import { formatDateTime } from "@/lib/utils/format";
+import { FileText, Trash2, Edit2, Plus } from "lucide-react";
 
 interface NotesSectionProps {
   applicationId: string;
@@ -18,209 +16,136 @@ interface NotesSectionProps {
 }
 
 export function NotesSection({ applicationId, notes }: NotesSectionProps) {
-  const [mode, setMode] = useState<"idle" | "create" | { edit: string }>("idle");
-  const [search, setSearch] = useState("");
-
-  const filteredNotes = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return notes;
-    return notes.filter(
-      (n) => n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q)
-    );
-  }, [notes, search]);
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <Input
-          placeholder="Search notes…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="max-w-xs"
-          aria-label="Search notes"
-        />
-        {mode === "idle" && (
-          <Button className="ml-auto" onClick={() => setMode("create")}>
-            Add note
-          </Button>
-        )}
-      </div>
-
-      {mode === "create" && (
-        <NoteForm
-          applicationId={applicationId}
-          mode="create"
-          initialValues={EMPTY_NOTE_INPUT}
-          onDone={() => setMode("idle")}
-        />
-      )}
-
-      {notes.length === 0 && mode === "idle" && (
-        <div className="rounded-md border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
-          No notes yet. Use notes for HR discussions, interview questions, answers, feedback, or
-          personal reminders.
-        </div>
-      )}
-
-      {notes.length > 0 && filteredNotes.length === 0 && (
-        <div className="rounded-md border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
-          No notes match &ldquo;{search}&rdquo;.
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3">
-        {filteredNotes.map((note) =>
-          typeof mode === "object" && mode.edit === note.id ? (
-            <NoteForm
-              key={note.id}
-              applicationId={applicationId}
-              mode="edit"
-              noteId={note.id}
-              initialValues={noteToInput(note)}
-              onDone={() => setMode("idle")}
-            />
-          ) : (
-            <Card key={note.id}>
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="text-sm font-medium text-gray-900">{note.title}</p>
-                  <p className="whitespace-pre-wrap text-sm text-gray-700">{note.content}</p>
-                  <p className="text-xs text-gray-400">
-                    Last updated {formatDateTime(note.updated_at)}
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-2">
-                  <Button
-                    variant="secondary"
-                    onClick={() => setMode({ edit: note.id })}
-                    disabled={mode !== "idle"}
-                  >
-                    Edit
-                  </Button>
-                  <ConfirmDeleteButtonForNote
-                    applicationId={applicationId}
-                    noteId={note.id}
-                    noteTitle={note.title}
-                  />
-                </div>
-              </div>
-            </Card>
-          )
-        )}
-      </div>
-    </div>
-  );
-}
-
-function ConfirmDeleteButtonForNote({
-  applicationId,
-  noteId,
-  noteTitle,
-}: {
-  applicationId: string;
-  noteId: string;
-  noteTitle: string;
-}) {
   const router = useRouter();
-  return (
-    <ConfirmDeleteButton
-      confirmMessage={`Delete the note "${noteTitle}"? This cannot be undone.`}
-      onDelete={async () => {
-        const result = await deleteNote(noteId, applicationId);
-        if (result.success) router.refresh();
-        return result;
-      }}
-    />
-  );
-}
-
-interface NoteFormProps {
-  applicationId: string;
-  mode: "create" | "edit";
-  noteId?: string;
-  initialValues: NoteInput;
-  onDone: () => void;
-}
-
-function NoteForm({ applicationId, mode, noteId, initialValues, onDone }: NoteFormProps) {
-  const router = useRouter();
-  const [values, setValues] = useState<NoteInput>(initialValues);
-  const [errors, setErrors] = useState<NoteFieldErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [noteText, setNoteText] = useState("");
   const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
-  function update<K extends keyof NoteInput>(key: K, value: NoteInput[K]) {
-    setValues((prev) => ({ ...prev, [key]: value }));
-  }
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setFormError(null);
-
-    const fieldErrors = validateNoteInput(values);
-    setErrors(fieldErrors);
-    if (hasNoteErrors(fieldErrors)) {
-      setFormError("Please fix the highlighted fields below.");
-      return;
-    }
-
+  function handleAddNote() {
+    if (!noteText.trim()) return;
+    setError(null);
     startTransition(async () => {
-      const result =
-        mode === "create"
-          ? await createNote(applicationId, values)
-          : await updateNote(noteId!, applicationId, values);
-
+      const result = await createNote(applicationId, {
+        title: "Note",
+        content: noteText,
+      });
       if (!result.success) {
-        setFormError(result.message);
-        if (result.fieldErrors) setErrors(result.fieldErrors);
+        setError(result.message);
         return;
       }
-
+      setNoteText("");
+      setShowForm(false);
       router.refresh();
-      onDone();
     });
   }
 
-  return (
-    <form onSubmit={handleSubmit} noValidate>
-      <Card className="flex flex-col gap-4">
-        {formError && (
-          <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-            {formError}
-          </p>
-        )}
+  function handleDeleteNote(noteId: string) {
+    setError(null);
+    startTransition(async () => {
+      const result = await deleteNote(noteId, applicationId);
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+      router.refresh();
+    });
+  }
 
-        <Field label="Title" htmlFor="note_title" error={errors.title} required>
-          <Input
-            id="note_title"
-            hasError={!!errors.title}
-            value={values.title}
-            onChange={(e) => update("title", e.target.value)}
-            maxLength={200}
-          />
-        </Field>
-
-        <Field label="Content" htmlFor="note_content" error={errors.content}>
-          <Textarea
-            id="note_content"
-            hasError={!!errors.content}
-            value={values.content}
-            onChange={(e) => update("content", e.target.value)}
-            rows={6}
-            maxLength={20000}
-          />
-        </Field>
-
-        <div className="flex gap-3 border-t border-gray-200 pt-4">
-          <Button type="submit" disabled={isPending}>
-            {isPending && <Spinner className="mr-2" />}
-            {isPending ? "Saving…" : mode === "create" ? "Add note" : "Save changes"}
-          </Button>
-          <Button type="button" variant="secondary" onClick={onDone} disabled={isPending}>
-            Cancel
-          </Button>
+  if (notes.length === 0 && !showForm) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-lg border-2 border-dashed border-neutral-200 bg-neutral-50 py-12 text-center">
+          <FileText className="mx-auto mb-3 h-8 w-8 text-neutral-400" />
+          <p className="text-sm font-medium text-neutral-600">No notes yet</p>
+          <p className="text-xs text-neutral-500">Add notes to remember important details about this application</p>
         </div>
-      </Card>
-    </form>
+        <Button onClick={() => setShowForm(true)} className="gap-2" fullWidth>
+          <Plus className="h-4 w-4" />
+          Add Note
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {error && (
+        <div className="rounded-lg border border-danger-200 bg-danger-50 p-3">
+          <p className="text-sm font-medium text-danger-800">{error}</p>
+        </div>
+      )}
+
+      {showForm && (
+        <Card>
+          <div className="border-b border-neutral-200 px-6 py-4">
+            <h3 className="text-base font-semibold text-neutral-900">New Note</h3>
+          </div>
+          <div className="p-6">
+            <div className="space-y-4">
+              <Field label="Note" htmlFor="note_text">
+                <Textarea
+                  id="note_text"
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  placeholder="Write your note here..."
+                  rows={4}
+                />
+              </Field>
+              <div className="flex gap-2">
+                <Button
+                  onClick={handleAddNote}
+                  disabled={isPending || !noteText.trim()}
+                  isLoading={isPending}
+                >
+                  Save Note
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowForm(false);
+                    setNoteText("");
+                  }}
+                  variant="outline"
+                  disabled={isPending}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <div className="space-y-3">
+        {notes.map((note) => (
+          <Card key={note.id}>
+            <div className="p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1 min-w-0">
+                  <p className="whitespace-pre-wrap text-sm text-neutral-700">{note.content}</p>
+                  <p className="mt-3 text-xs text-neutral-500">{formatDateTime(note.created_at)}</p>
+                </div>
+                <Button
+                  onClick={() => handleDeleteNote(note.id)}
+                  disabled={isPending}
+                  variant="ghost"
+                  size="sm"
+                >
+                  <Trash2 className="h-4 w-4 text-danger-600" />
+                </Button>
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {!showForm && (
+        <Button onClick={() => setShowForm(true)} variant="outline" fullWidth className="gap-2">
+          <Plus className="h-4 w-4" />
+          Add Note
+        </Button>
+      )}
+    </div>
   );
 }

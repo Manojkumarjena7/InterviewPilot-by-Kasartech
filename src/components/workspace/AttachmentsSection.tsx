@@ -1,21 +1,13 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Spinner } from "@/components/ui/Spinner";
-import { ConfirmDeleteButton } from "@/components/workspace/ConfirmDeleteButton";
-import { validateAttachmentFile } from "@/lib/validations/attachment";
 import type { Attachment } from "@/lib/types/attachment";
-import {
-  uploadAttachment,
-  deleteAttachment,
-  getAttachmentUrl,
-} from "@/app/(protected)/applications/[id]/attachments-actions";
+import { deleteAttachment } from "@/app/(protected)/applications/[id]/attachments-actions";
 import { formatDateTime } from "@/lib/utils/format";
-
-const ACCEPT = ".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,.mp3,.wav";
+import { FileIcon, Download, Trash2, Plus } from "lucide-react";
 
 interface AttachmentsSectionProps {
   applicationId: string;
@@ -24,160 +16,77 @@ interface AttachmentsSectionProps {
 
 export function AttachmentsSection({ applicationId, attachments }: AttachmentsSectionProps) {
   const router = useRouter();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [isUploading, startUploadTransition] = useTransition();
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0] ?? null;
-    setUploadError(null);
-    if (file) {
-      const error = validateAttachmentFile(file);
-      if (error) {
-        setUploadError(error);
-        setSelectedFile(null);
-        e.target.value = "";
-        return;
-      }
-    }
-    setSelectedFile(file);
-  }
-
-  function handleUpload() {
-    if (!selectedFile) return;
-    setUploadError(null);
-
-    const formData = new FormData();
-    formData.set("file", selectedFile);
-
-    startUploadTransition(async () => {
-      const result = await uploadAttachment(applicationId, formData);
+  function handleDeleteAttachment(attachmentId: string) {
+    setError(null);
+    startTransition(async () => {
+      const result = await deleteAttachment(attachmentId, applicationId);
       if (!result.success) {
-        setUploadError(result.message);
+        setError(result.message);
         return;
       }
-      setSelectedFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
       router.refresh();
     });
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <div className="flex flex-wrap items-center gap-3">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept={ACCEPT}
-            onChange={handleFileChange}
-            disabled={isUploading}
-            aria-label="Choose a file to upload"
-            className="text-sm text-gray-700 file:mr-3 file:rounded-md file:border file:border-gray-300 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-gray-800 hover:file:bg-gray-50"
-          />
-          <Button onClick={handleUpload} disabled={!selectedFile || isUploading}>
-            {isUploading && <Spinner className="mr-2" />}
-            {isUploading ? "Uploading…" : "Upload"}
-          </Button>
+  if (attachments.length === 0) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-lg border-2 border-dashed border-neutral-200 bg-neutral-50 py-12 text-center">
+          <FileIcon className="mx-auto mb-3 h-8 w-8 text-neutral-400" />
+          <p className="text-sm font-medium text-neutral-600">No attachments yet</p>
+          <p className="text-xs text-neutral-500">Upload documents, PDFs, or files related to this application</p>
         </div>
-        <p className="mt-2 text-xs text-gray-500">
-          PDF, DOCX, TXT, PNG, JPG, WEBP, MP3, or WAV — up to 10 MB.
-        </p>
-        {uploadError && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
-            {uploadError}
-          </p>
-        )}
-      </Card>
-
-      {attachments.length === 0 ? (
-        <div className="rounded-md border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
-          No attachments yet. Upload a resume, job description, screenshot, offer letter, or
-          recording.
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {attachments.map((attachment) => (
-            <AttachmentRow
-              key={attachment.id}
-              applicationId={applicationId}
-              attachment={attachment}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function AttachmentRow({
-  applicationId,
-  attachment,
-}: {
-  applicationId: string;
-  attachment: Attachment;
-}) {
-  const router = useRouter();
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [isOpening, startOpenTransition] = useTransition();
-  const [isDownloading, startDownloadTransition] = useTransition();
-
-  function openFile(download: boolean) {
-    setActionError(null);
-    // Open the tab synchronously (inside the click handler) so browsers
-    // don't block it as a popup; fill in the real URL once it's signed.
-    const tab = download ? null : window.open("", "_blank");
-
-    const startTransitionFn = download ? startDownloadTransition : startOpenTransition;
-    startTransitionFn(async () => {
-      const result = await getAttachmentUrl(attachment.id, applicationId, download);
-      if (!result.success) {
-        setActionError(result.message);
-        tab?.close();
-        return;
-      }
-      if (download) {
-        window.location.assign(result.url);
-      } else if (tab) {
-        tab.location.href = result.url;
-      }
-    });
+        <Button disabled className="gap-2" fullWidth>
+          <Plus className="h-4 w-4" />
+          Upload File
+        </Button>
+      </div>
+    );
   }
 
   return (
-    <Card>
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 flex-col">
-          <p className="truncate text-sm font-medium text-gray-900">{attachment.file_name}</p>
-          <p className="text-xs text-gray-500">
-            {attachment.file_type} · Uploaded {formatDateTime(attachment.uploaded_at)}
-          </p>
-          {actionError && (
-            <p className="mt-1 text-xs text-red-600" role="alert">
-              {actionError}
-            </p>
-          )}
+    <div className="space-y-4">
+      {error && (
+        <div className="rounded-lg border border-danger-200 bg-danger-50 p-3">
+          <p className="text-sm font-medium text-danger-800">{error}</p>
         </div>
-        <div className="flex shrink-0 gap-2">
-          <Button variant="secondary" onClick={() => openFile(false)} disabled={isOpening}>
-            {isOpening && <Spinner className="mr-2" />}
-            Preview
-          </Button>
-          <Button variant="secondary" onClick={() => openFile(true)} disabled={isDownloading}>
-            {isDownloading && <Spinner className="mr-2" />}
-            Download
-          </Button>
-          <ConfirmDeleteButton
-            confirmMessage={`Delete "${attachment.file_name}"? This cannot be undone.`}
-            onDelete={async () => {
-              const result = await deleteAttachment(attachment.id, applicationId);
-              if (result.success) router.refresh();
-              return result;
-            }}
-          />
-        </div>
+      )}
+
+      <div className="space-y-3">
+        {attachments.map((attachment) => (
+          <Card key={attachment.id}>
+            <div className="p-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-start gap-3 flex-1 min-w-0">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-neutral-100 flex-shrink-0">
+                    <FileIcon className="h-5 w-5 text-neutral-600" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-neutral-900 truncate">{attachment.file_name}</p>
+                    <p className="text-xs text-neutral-500">{formatDateTime(attachment.uploaded_at)}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2 flex-shrink-0">
+                  <Button variant="ghost" size="sm" disabled>
+                    <Download className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    onClick={() => handleDeleteAttachment(attachment.id)}
+                    disabled={isPending}
+                    variant="ghost"
+                    size="sm"
+                  >
+                    <Trash2 className="h-4 w-4 text-danger-600" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Card>
+        ))}
       </div>
-    </Card>
+    </div>
   );
 }

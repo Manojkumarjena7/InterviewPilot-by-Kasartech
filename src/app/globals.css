@@ -2,11 +2,270 @@
 @tailwind components;
 @tailwind utilities;
 
+/* CSS Variables for theming */
+@layer base {
+  :root {
+    color-scheme: light;
+    --background: #fafafa;
+    --foreground: #171717;
+    --card: #ffffff;
+    --card-foreground: #171717;
+    --primary: #0ea5e9;
+    --primary-foreground: #f0f9ff;
+    --secondary: #a855f7;
+    --secondary-foreground: #faf5ff;
+    --muted: #e5e5e5;
+    --muted-foreground: #737373;
+    --accent: #0ea5e9;
+    --accent-foreground: #f0f9ff;
+    --destructive: #ef4444;
+    --destructive-foreground: #fef2f2;
+    --border: #e5e5e5;
+    --input: #ffffff;
+    --ring: #0ea5e9;
+    --radius: 0.5rem;
+  }
+
+  @supports (selector(::-webkit-scrollbar)) {
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #d4d4d4;
+      border-radius: 4px;
+
+      &:hover {
+        background: #a3a3a3;
+      }
+    }
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   height: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 body {
-  @apply bg-gray-50 text-gray-900;
+  @apply bg-neutral-50 text-neutral-900;
+  font-feature-settings: "rlig" 1, "calt" 1;
+}
+
+* {
+  @apply border-neutral-200;
+}
+
+/* Typography */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-semibold tracking-tight;
+  }
+
+  h1 {
+    @apply text-4xl font-bold;
+  }
+
+  h2 {
+    @apply text-3xl font-bold;
+  }
+
+  h3 {
+    @apply text-2xl font-bold;
+  }
+
+  h4 {
+    @apply text-xl font-semibold;
+  }
+
+  h5 {
+    @apply text-lg font-semibold;
+  }
+
+  h6 {
+    @apply text-base font-semibold;
+  }
+
+  p {
+    @apply leading-relaxed;
+  }
+
+  a {
+    @apply text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400;
+  }
+
+  code {
+    @apply rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-sm;
+  }
+
+  pre {
+    @apply overflow-x-auto rounded-lg bg-neutral-900 p-4;
+  }
+
+  pre code {
+    @apply bg-transparent p-0 text-neutral-100;
+  }
+}
+
+/* Component classes */
+@layer components {
+  /* Smooth transitions */
+  .transition-subtle {
+    @apply transition-all duration-200 ease-out;
+  }
+
+  /* Focus states for accessibility */
+  .focus-ring {
+    @apply outline-none ring-2 ring-primary-500 ring-offset-2;
+  }
+
+  /* Badge styles */
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+
+  /* Loading state */
+  .animate-loading {
+    @apply animate-pulse;
+  }
+
+  /* Skeleton */
+  .skeleton {
+    @apply animate-pulse rounded bg-neutral-200;
+  }
+
+  /* Card elevation */
+  .card-elevated {
+    @apply rounded-lg border border-neutral-200 bg-white shadow-md;
+  }
+
+  .card-flat {
+    @apply rounded-lg border border-neutral-200 bg-white;
+  }
+
+  /* Data table styles */
+  .data-table {
+    @apply w-full border-collapse text-sm;
+  }
+
+  .data-table thead {
+    @apply bg-neutral-50 text-xs font-semibold text-neutral-700;
+  }
+
+  .data-table tbody tr {
+    @apply border-b border-neutral-200 transition-colors hover:bg-neutral-50;
+  }
+
+  .data-table td {
+    @apply px-4 py-3;
+  }
+
+  .data-table th {
+    @apply border-b border-neutral-200 px-4 py-2 text-left font-semibold;
+  }
+
+  /* Form styles */
+  .form-input {
+    @apply block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 placeholder-neutral-400 transition-colors file:mr-4 file:border-0 file:bg-neutral-100 file:px-3 file:py-2 file:text-neutral-700 file:font-medium hover:border-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500 disabled:opacity-50;
+  }
+
+  .form-textarea {
+    @apply block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 font-mono text-sm text-neutral-900 placeholder-neutral-400 transition-colors hover:border-neutral-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500;
+  }
+
+  .form-label {
+    @apply block text-sm font-medium text-neutral-900;
+  }
+
+  .form-error {
+    @apply mt-1 text-xs font-medium text-danger-600;
+  }
+
+  .form-hint {
+    @apply mt-1 text-xs text-neutral-500;
+  }
+
+  /* Layout utilities */
+  .container-fluid {
+    @apply mx-auto w-full;
+  }
+
+  .container-sm {
+    @apply mx-auto w-full max-w-2xl px-4;
+  }
+
+  .container-md {
+    @apply mx-auto w-full max-w-4xl px-4;
+  }
+
+  .container-lg {
+    @apply mx-auto w-full max-w-6xl px-4;
+  }
+
+  .container-xl {
+    @apply mx-auto w-full max-w-7xl px-4;
+  }
+
+  /* Section spacing */
+  .section-padding {
+    @apply px-4 py-6 sm:px-6 md:px-8 md:py-8;
+  }
+
+  /* Responsive grid */
+  .grid-responsive {
+    @apply grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4;
+  }
+}
+
+/* Sonner Toast Styles */
+@supports (selector(::-webkit-backdrop-filter)) {
+  .sonner-toaster {
+    --toast-background: #ffffff;
+    --toast-border: #e5e5e5;
+    --toast-text: #171717;
+    --close-button-color: #737373;
+  }
+
+  .sonner-toast {
+    border-radius: 0.5rem;
+    border: 1px solid var(--toast-border);
+    background: var(--toast-background);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    padding: 1rem;
+    font-size: 0.875rem;
+  }
+
+  .sonner-error {
+    --toast-background: #fef2f2;
+    --toast-border: #fecaca;
+    --toast-text: #7f1d1d;
+  }
+
+  .sonner-success {
+    --toast-background: #f0fdf4;
+    --toast-border: #bbf7d0;
+    --toast-text: #166534;
+  }
+
+  .sonner-loading {
+    --toast-background: #f0f9ff;
+    --toast-border: #bae6fd;
+    --toast-text: #0c3d66;
+  }
 }

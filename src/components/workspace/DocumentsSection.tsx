@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
 import type { ApplicationResume, ApplicationDocument, ApplicationJobDescription, ApplicationEmailHistoryEntry } from "@/lib/types/document";
-import { formatDateTime } from "@/lib/utils/format";
+import { formatDateTime, formatDate } from "@/lib/utils/format";
+import { FileText, FileUp, Mail, BookOpen, Trash2 } from "lucide-react";
 
 interface DocumentsSectionProps {
   applicationId: string;
@@ -21,133 +22,153 @@ export function DocumentsSection({
   jobDescription,
   emailHistory,
 }: DocumentsSectionProps) {
-  const [expandedSection, setExpandedSection] = useState<"resumes" | "documents" | "jd" | "email" | null>(null);
+  const [expandedSection, setExpandedSection] = useState<string | null>("resumes");
+
+  const sections = [
+    {
+      id: "resumes",
+      label: "Resumes",
+      icon: FileUp,
+      count: resumes.length,
+      content: (
+        <div className="space-y-2">
+          {resumes.length === 0 ? (
+            <p className="text-sm text-neutral-500">No resumes uploaded</p>
+          ) : (
+            resumes.map((resume) => (
+              <div key={resume.id} className="rounded-lg border border-neutral-200 p-3 hover:bg-neutral-50">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-neutral-900">{resume.title}</p>
+                    <p className="text-xs text-neutral-500 mt-1">Version {resume.version}</p>
+                    <p className="text-xs text-neutral-500">Uploaded {formatDateTime(resume.uploaded_at)}</p>
+                  </div>
+                  <Badge size="sm" variant="neutral">v{resume.version}</Badge>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "jd",
+      label: "Job Description",
+      icon: BookOpen,
+      count: jobDescription ? 1 : 0,
+      content: jobDescription ? (
+        <div className="space-y-3">
+          <div className="rounded-lg border border-neutral-200 p-4">
+            <div className="flex items-start justify-between mb-2">
+              <h4 className="font-medium text-neutral-900">{jobDescription.title}</h4>
+              <Badge size="sm" variant={jobDescription.review_status === "Reviewed" ? "success" : "warning"}>
+                {jobDescription.review_status}
+              </Badge>
+            </div>
+            {jobDescription.notes && (
+              <p className="text-sm text-neutral-700">{jobDescription.notes}</p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm text-neutral-500">No job description added</p>
+      ),
+    },
+    {
+      id: "documents",
+      label: "Documents",
+      icon: FileText,
+      count: documents.length,
+      content: (
+        <div className="space-y-2">
+          {documents.length === 0 ? (
+            <p className="text-sm text-neutral-500">No documents uploaded</p>
+          ) : (
+            documents.map((doc) => (
+              <div key={doc.id} className="rounded-lg border border-neutral-200 p-3 hover:bg-neutral-50">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-neutral-900">{doc.title}</p>
+                    <p className="text-xs text-neutral-500 mt-1">{doc.document_type}</p>
+                    <p className="text-xs text-neutral-500">Status: {doc.status}</p>
+                  </div>
+                  <Badge size="sm" variant="neutral">{doc.document_type}</Badge>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "emails",
+      label: "Email History",
+      icon: Mail,
+      count: emailHistory.length,
+      content: (
+        <div className="space-y-2">
+          {emailHistory.length === 0 ? (
+            <p className="text-sm text-neutral-500">No emails logged</p>
+          ) : (
+            emailHistory.map((email) => (
+              <div key={email.id} className="rounded-lg border border-neutral-200 p-3 hover:bg-neutral-50">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-neutral-900 truncate">{email.subject}</p>
+                    <p className="text-xs text-neutral-500 mt-1">
+                      From: {email.from_address}
+                    </p>
+                    <p className="text-xs text-neutral-500">
+                      To: {email.to_address}
+                    </p>
+                    <p className="text-xs text-neutral-500">
+                      {formatDate(email.email_date)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ),
+    },
+  ];
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Resumes Section */}
-      <Card>
-        <div
-          className="cursor-pointer"
-          onClick={() => setExpandedSection(expandedSection === "resumes" ? null : "resumes")}
-        >
-          <h3 className="text-base font-semibold text-gray-900">
-            Resumes {resumes.length > 0 && <span className="text-sm font-normal text-gray-500">({resumes.length})</span>}
-          </h3>
-        </div>
-        {expandedSection === "resumes" && (
-          <div className="mt-3 flex flex-col gap-2">
-            {resumes.length === 0 ? (
-              <p className="text-sm text-gray-500">No resumes uploaded yet.</p>
-            ) : (
-              resumes.map((resume) => (
-                <div key={resume.id} className="flex items-center justify-between rounded border border-gray-200 bg-gray-50 p-2">
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">{resume.title}</p>
-                    <p className="text-xs text-gray-500">v{resume.version} — {formatDateTime(resume.uploaded_at)}</p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-      </Card>
+    <div className="space-y-3">
+      {sections.map((section) => {
+        const Icon = section.icon;
+        const isExpanded = expandedSection === section.id;
 
-      {/* Job Description Section */}
-      <Card>
-        <div
-          className="cursor-pointer"
-          onClick={() => setExpandedSection(expandedSection === "jd" ? null : "jd")}
-        >
-          <h3 className="text-base font-semibold text-gray-900">Job Description</h3>
-        </div>
-        {expandedSection === "jd" && (
-          <div className="mt-3">
-            {jobDescription ? (
-              <div className="flex flex-col gap-2">
-                {jobDescription.title && (
-                  <p className="text-sm font-medium text-gray-900">{jobDescription.title}</p>
-                )}
-                <p className="text-xs text-gray-500">Status: {jobDescription.review_status}</p>
-                {jobDescription.notes && (
-                  <p className="whitespace-pre-wrap text-sm text-gray-700">{jobDescription.notes}</p>
-                )}
+        return (
+          <Card key={section.id}>
+            <button
+              onClick={() => setExpandedSection(isExpanded ? null : section.id)}
+              className="w-full px-6 py-4 flex items-center justify-between hover:bg-neutral-50 transition-subtle"
+            >
+              <div className="flex items-center gap-3">
+                <Icon className="h-5 w-5 text-primary-600" />
+                <span className="font-medium text-neutral-900">{section.label}</span>
+                <Badge size="sm" variant="neutral">{section.count}</Badge>
               </div>
-            ) : (
-              <p className="text-sm text-gray-500">No job description uploaded yet.</p>
-            )}
-          </div>
-        )}
-      </Card>
+              <div className={`transition-transform ${isExpanded ? "rotate-180" : ""}`}>
+                <svg className="h-5 w-5 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                </svg>
+              </div>
+            </button>
 
-      {/* Documents Section */}
-      <Card>
-        <div
-          className="cursor-pointer"
-          onClick={() => setExpandedSection(expandedSection === "documents" ? null : "documents")}
-        >
-          <h3 className="text-base font-semibold text-gray-900">
-            Documents {documents.length > 0 && <span className="text-sm font-normal text-gray-500">({documents.length})</span>}
-          </h3>
-        </div>
-        {expandedSection === "documents" && (
-          <div className="mt-3 flex flex-col gap-2">
-            {documents.length === 0 ? (
-              <p className="text-sm text-gray-500">No documents recorded yet.</p>
-            ) : (
-              documents.map((doc) => (
-                <div key={doc.id} className="rounded border border-gray-200 bg-gray-50 p-2">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">{doc.title}</p>
-                      <p className="text-xs text-gray-500">
-                        {doc.document_type} — {doc.status}
-                      </p>
-                      {doc.description && (
-                        <p className="mt-1 text-xs text-gray-700">{doc.description}</p>
-                      )}
-                    </div>
-                  </div>
+            {isExpanded && (
+              <>
+                <div className="border-t border-neutral-200" />
+                <div className="px-6 py-4">
+                  {section.content}
                 </div>
-              ))
+              </>
             )}
-          </div>
-        )}
-      </Card>
-
-      {/* Email History Section */}
-      <Card>
-        <div
-          className="cursor-pointer"
-          onClick={() => setExpandedSection(expandedSection === "email" ? null : "email")}
-        >
-          <h3 className="text-base font-semibold text-gray-900">
-            Email History {emailHistory.length > 0 && <span className="text-sm font-normal text-gray-500">({emailHistory.length})</span>}
-          </h3>
-        </div>
-        {expandedSection === "email" && (
-          <div className="mt-3 flex flex-col gap-2">
-            {emailHistory.length === 0 ? (
-              <p className="text-sm text-gray-500">No email records yet.</p>
-            ) : (
-              emailHistory.map((email) => (
-                <div key={email.id} className="rounded border border-gray-200 bg-gray-50 p-2">
-                  <div>
-                    <p className="text-sm font-medium text-gray-900">{email.subject}</p>
-                    <p className="text-xs text-gray-500">
-                      {email.from_address} → {email.to_address}
-                    </p>
-                    <p className="text-xs text-gray-500">{formatDateTime(email.email_date)}</p>
-                    {email.summary && (
-                      <p className="mt-1 text-xs text-gray-700">{email.summary}</p>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-      </Card>
+          </Card>
+        );
+      })}
     </div>
   );
 }
